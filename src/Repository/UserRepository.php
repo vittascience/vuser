@@ -6,6 +6,7 @@ use User\Entity\User;
 use User\Entity\Regular;
 use User\Entity\Teacher;
 use User\Entity\UserPremium;
+use User\Util\Account;
 use Doctrine\ORM\Query\Expr\Join;
 use Doctrine\ORM\EntityRepository;
 use Classroom\Entity\UsersLinkGroups;
@@ -14,6 +15,92 @@ use User\Entity\UserConnectionHistory;
 
 class UserRepository extends EntityRepository
 {
+    /**
+     * Comptes de la liste vittadmin, avec leur fiche et leur profil enseignant : une page triée (admins d'abord)
+     * ou, avec une recherche, tous les comptes dont le nom, le prénom, l'e-mail ou l'id la contient.
+     *
+     * @return list<array{user: User, regular: ?Regular, teacher: ?Teacher}>
+     */
+    public function adminList(string $search, int $page, int $perPage): array
+    {
+        $query = $this->getEntityManager()->createQueryBuilder()
+            ->select('u')
+            ->from(User::class, 'u')
+            ->leftJoin(Regular::class, 'r', Join::WITH, 'r.user = u');
+        if ($search === '') {
+            $query->orderBy('r.isAdmin', 'DESC')
+                ->addOrderBy('u.id', 'ASC')
+                ->setFirstResult(max(0, ($page - 1) * $perPage))
+                ->setMaxResults(max(1, $perPage));
+        } else {
+            $query->where('u.surname LIKE :search OR u.firstname LIKE :search OR r.email LIKE :search OR u.id LIKE :search')
+                ->setParameter('search', '%' . addcslashes($search, '%_\\') . '%')
+                ->orderBy('u.id', 'ASC');
+        }
+        $users = $query->getQuery()->getResult();
+        $ids = array_map(fn(User $user) => $user->getId(), $users);
+        $regulars = [];
+        $teachers = [];
+        if ($ids !== []) {
+            foreach ($this->getEntityManager()->getRepository(Regular::class)->findBy(['user' => $ids]) as $regular) {
+                $regulars[$regular->getUser()->getId()] = $regular;
+            }
+            foreach ($this->getEntityManager()->getRepository(Teacher::class)->findBy(['user' => $ids]) as $teacher) {
+                $teachers[$teacher->getUser()->getId()] = $teacher;
+            }
+        }
+        return array_map(fn(User $user) => [
+            'user' => $user,
+            'regular' => $regulars[$user->getId()] ?? null,
+            'teacher' => $teachers[$user->getId()] ?? null,
+        ], $users);
+    }
+
+    /**
+     * Supprime le compte et son profil enseignant (user_teachers n'a pas de clé étrangère) ; la fiche user_regulars
+     * suit par la clé étrangère. Faux si le compte n'existe pas.
+     */
+    public function deleteAccount(int $userId): bool
+    {
+        return $this->deleteAccounts([$userId]) > 0;
+    }
+
+    /**
+     * Supprime les comptes et leur fiche enseignant (`user_teachers` n'a pas de clé étrangère) ; les tables
+     * liées à `users` en cascade suivent.
+     *
+     * @param int[] $userIds
+     * @return int comptes supprimés
+     */
+    public function deleteAccounts(array $userIds): int
+    {
+        $userIds = array_values(array_unique(array_map('intval', $userIds)));
+        if (!$userIds) {
+            return 0;
+        }
+        return $this->getEntityManager()->wrapInTransaction(function ($entityManager) use ($userIds) {
+            $entityManager->createQuery('DELETE FROM ' . Teacher::class . ' t WHERE t.user IN (:ids)')
+                ->setParameter('ids', $userIds)
+                ->execute();
+            return (int) $entityManager->createQuery('DELETE FROM ' . User::class . ' u WHERE u.id IN (:ids)')
+                ->setParameter('ids', $userIds)
+                ->execute();
+        });
+    }
+
+    /** Comptes créés depuis la date donnée ; avec $teachersOnly, seulement ceux qui ont un profil enseignant. */
+    public function countCreatedSince(\DateTimeInterface $since, bool $teachersOnly = false): int
+    {
+        $query = $this->createQueryBuilder('u')
+            ->select('COUNT(u.id)')
+            ->where('u.insertDate >= :since')
+            ->setParameter('since', $since);
+        if ($teachersOnly) {
+            $query->innerJoin(Teacher::class, 't', Join::WITH, 't.user = u');
+        }
+        return (int) $query->getQuery()->getSingleScalarResult();
+    }
+
     public function getMultipleUsers($array)
     {
         $queryBuilder = $this->getEntityManager()
@@ -504,5 +591,18 @@ class UserRepository extends EntityRepository
             'perPage'  => $perPage,
             'sort'     => $orders,
         ];
+    }
+
+    public function findAccount(int|string|null $userId): ?Account
+    {
+        if (!is_numeric($userId) || (int) $userId <= 0) {
+            return null;
+        }
+        $em = $this->getEntityManager();
+        $user = $em->find(User::class, (int) $userId);
+        if ($user === null) {
+            return null;
+        }
+        return new Account($user, $em->find(Regular::class, $user->getId()), $em->find(Teacher::class, $user->getId()));
     }
 }

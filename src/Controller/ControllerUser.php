@@ -8,8 +8,6 @@ require __DIR__ . '/../../../../autoload.php';
 use Exception;
 use Utils\Mailer;
 use Dotenv\Dotenv;
-use DAO\RegularDAO;
-use DAO\UserLoginAttemptDAO;
 use User\Entity\User;
 use User\Entity\LtiUser;
 use User\Entity\Regular;
@@ -18,7 +16,6 @@ use Aiken\i18next\i18next;
 use User\Traits\UtilsTrait;
 use User\Entity\UserPremium;
 use Utils\ConnectionManager;
-use Database\DataBaseManager;
 use Lti13\Entity\LtiConsumer;
 use User\Entity\ClassroomUser;
 use Classroom\Entity\Classroom;
@@ -32,6 +29,7 @@ use User\Entity\ClassroomUserConnectionLog;
 use Classroom\Traits\UtilsTrait as ClassroomUtilsTrait;
 use User\Entity\UserRoles;
 use User\Entity\ConnectionToken;
+use User\Entity\School;
 use User\Entity\MobileDeviceToken;
 use Utils\DeviceTokenManager;
 
@@ -510,12 +508,7 @@ class ControllerUser extends Controller
 
                 $connectionToken = bin2hex(random_bytes(32));
 
-                // save the connection token in db
-                $res = DatabaseManager::getSharedInstance()
-                    ->exec(
-                        "INSERT INTO connection_tokens (token,user_ref) VALUES (?, ?)",
-                        [$connectionToken, $sessionUserId]
-                    );
+                $this->entityManager->getRepository(ConnectionToken::class)->add($sessionUserId, $connectionToken);
 
                 // the token is saved in db, set session and redirect the student to its dashboard
                 // no session id regeneration: phpCAS derived it from the validated ticket, the GAR logoutRequest finds the session by it
@@ -524,9 +517,7 @@ class ControllerUser extends Controller
 
                 $this->saveGarUserConnection($sanitizedData->customIdo);
 
-                $userAddedToClassroom = $res === true ? true : false;
-
-                return array('userAddedToClassroom' => $userAddedToClassroom);
+                return array('userAddedToClassroom' => true);
             },
             'save_gar_teacher' => function () {
 
@@ -1522,61 +1513,10 @@ class ControllerUser extends Controller
                 }
             },
             'get_schools' => function () {
-
-                $dbGrades = [
-                    1 => "Ecole",
-                    2 => "Collège",
-                    3 => "Lycée",
-                ];
-                if (!empty($_GET["phrase"]) && !empty($_GET["grade"])) {
-                    $words = explode(" ", $_GET["phrase"], 10);
-                    $array = [];
-                    foreach ($words as $word) {
-                        $sql = "SELECT * FROM data_schools WHERE (school_name LIKE ? OR school_address_3 LIKE ?)";
-                        $params = ["%" . $word . "%", "%" . $word . "%"];
-                        if (array_key_exists($_GET["grade"], $dbGrades)) {
-                            $grade = $dbGrades[$_GET["grade"]];
-                            $sql .= " AND (school_type LIKE ?) ";
-                            $params[] = "%" . $grade . "%";
-                        } else {
-                            return [];
-                        }
-                        $sql .= " LIMIT 100";
-                        $schools = DatabaseManager::getSharedInstance()
-                            ->getAll($sql, $params);
-
-                        foreach ($schools as $school) {
-                            $array[] = $school["school_name"] . " - " . $school["school_address_3"];
-                        }
-                    }
-
-                    $array = array_unique($array);
-
-                    $tmpArray = [];
-                    foreach ($array as $value)
-                        $tmpArray[] = $value;
-                    $finalArray = [];
-                    $order = [];
-                    foreach ($tmpArray as $result) {
-                        $matches = 0;
-                        foreach ($words as $word) {
-                            if (!empty($word)) {
-                                if (preg_match("/" . strtolower($word) . "/", strtolower($result))) {
-                                    $matches++;
-                                }
-                            }
-                        }
-                        $order[] = $matches;
-                    }
-
-                    arsort($order, SORT_NUMERIC);
-
-                    foreach ($order as $key => $index) {
-                        $finalArray[] = ["name" => $tmpArray[$key]];
-                    }
-
-                    return $finalArray;
+                if (empty($_GET["phrase"]) || empty($_GET["grade"]) || !is_string($_GET["phrase"])) {
+                    return null;
                 }
+                return $this->entityManager->getRepository(School::class)->suggest($_GET["phrase"], (int) $_GET["grade"]);
             },
             'signup' => function ($data) {
 
@@ -2470,23 +2410,12 @@ class ControllerUser extends Controller
 
     private function isLoginLocked($attemptKey)
     {
-        $maxTries = !empty($_ENV['VS_FAILED_LOGIN_MAX_TRIES']) ? intval($_ENV['VS_FAILED_LOGIN_MAX_TRIES']) : 5;
-        $failedAttempts = UserLoginAttemptDAO::getSharedInstance()->getLoginAttemptsDataByEmail($attemptKey);
-        if (!$failedAttempts || $failedAttempts['count'] < $maxTries) return false;
-        if (time() < $failedAttempts['can_not_login_before']) return true;
-
-        UserLoginAttemptDAO::getSharedInstance()->resetLoginAttemptsByEmail($attemptKey);
-        return false;
+        return ConnectionManager::getSharedInstance()->isLocked((string) $attemptKey);
     }
 
     private function saveFailedLoginAttempt($attemptKey)
     {
-        $waitingTime = !empty($_ENV['VS_WAITING_TIME_BEFORE_NEW_LOGIN']) ? intval($_ENV['VS_WAITING_TIME_BEFORE_NEW_LOGIN']) : 120;
-        $attempt = new \stdClass();
-        $attempt->email = $attemptKey;
-        $attempt->registrationTime = time();
-        $attempt->canNotLoginBefore = time() + $waitingTime;
-        UserLoginAttemptDAO::getSharedInstance()->insert($attempt);
+        ConnectionManager::getSharedInstance()->saveFailedLoginAttempt((string) $attemptKey);
     }
 
     /**
@@ -2529,15 +2458,14 @@ class ControllerUser extends Controller
             return ['errorType' => 'invalidCredentials'];
         }
 
-        UserLoginAttemptDAO::getSharedInstance()->resetLoginAttemptsByEmail($attemptKey);
+        ConnectionManager::getSharedInstance()->clearFailedAttempts((string) $attemptKey);
         return ['user' => $user];
     }
 
     private function openStudentSession($user)
     {
         $token = bin2hex(random_bytes(32));
-        DatabaseManager::getSharedInstance()
-            ->exec("INSERT INTO connection_tokens (token,user_ref) VALUES (?, ?)", [$token, $user->getId()]);
+        $this->entityManager->getRepository(ConnectionToken::class)->add((int) $user->getId(), $token);
 
         $this->regenerateSessionId();
         $_SESSION['token'] = $token;
@@ -2581,8 +2509,8 @@ class ControllerUser extends Controller
         $currentUserId = $classroomTeacher->getUser()->getId();
 
         // get the statuses for the current classroom owner
-        $isPremium = RegularDAO::getSharedInstance()->isTester($currentUserId);
-        $isAdmin = RegularDAO::getSharedInstance()->isAdmin($currentUserId);
+        $isPremium = $this->entityManager->getRepository(UserPremium::class)->isActive($currentUserId);
+        $isAdmin = $this->entityManager->getRepository(Regular::class)->isAdmin($currentUserId);
 
         // get demoStudent from .env file
         $demoStudent = $this->manageDemoStudentPseudo();

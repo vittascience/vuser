@@ -7,6 +7,7 @@ use Doctrine\ORM\Mapping as ORM;
 use Utils\Exceptions\EntityDataIntegrityException;
 
 #[ORM\Table(name: 'user_lti_users')]
+#[ORM\Index(name: 'IDX_45F395708F7B22CC', columns: ['consumer_id'])]
 #[ORM\Entity(repositoryClass: \User\Repository\LtiUserRepository::class)]
 class LtiUser{
 

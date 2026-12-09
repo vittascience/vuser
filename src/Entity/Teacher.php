@@ -10,6 +10,15 @@ use User\Entity\User;
 #[ORM\Entity(repositoryClass: \User\Repository\UserRepository::class)]
 class Teacher
 {
+    const SCHOOL_MIN_LENGTH = 10;
+    const SCHOOL_MAX_LENGTH = 150;
+
+    public static function isValidSchool($school): bool
+    {
+        $length = strlen((string) $school);
+        return $length >= self::SCHOOL_MIN_LENGTH && $length <= self::SCHOOL_MAX_LENGTH;
+    }
+
     /**
      * @var User
      */

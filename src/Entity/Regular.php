@@ -8,7 +8,7 @@ use Utils\Exceptions\EntityDataIntegrityException;
 use User\Entity\User;
 
 #[ORM\Table(name: 'user_regulars')]
-#[ORM\Entity(repositoryClass: \User\Repository\UserRepository::class)]
+#[ORM\Entity(repositoryClass: \User\Repository\RegularRepository::class)]
 class Regular
 {
 
@@ -44,7 +44,7 @@ class Regular
     /**
      * @var string
      */
-    #[ORM\Column(name: 'confirm_token', type: 'string', length: 255, nullable: true)]
+    #[ORM\Column(name: 'confirm_token', type: 'string', length: 250, nullable: true)]
     private $confirmToken = null;
 
 
@@ -112,7 +112,7 @@ class Regular
     /**
      * @var string
      */
-    #[ORM\Column(name: 'roles', type: 'text', nullable: true)]
+    #[ORM\Column(name: 'roles', type: 'string', length: 255, nullable: true)]
     private $roles = null;
 
     public function __construct(User $user, $email, $bio = NULL, $telephone = NULL, $privateFlag = false, $isAdmin = false, $newMail = null, $recoveryToken = null, $active = false, $mailMessages = false, $newsletter = false, $contactFlag = false, $confirmToken = null)
@@ -175,7 +175,7 @@ class Regular
      */
     public function setBio(?string $bio)
     {
-        $this->bio = htmlspecialchars($bio);
+        $this->bio = $bio === null ? null : htmlspecialchars($bio);
     }
 
 
@@ -308,10 +308,23 @@ class Regular
         $this->recoveryToken = $recoveryToken;
     }
 
+    /** Jeton de réinitialisation du mot de passe en cours et égal à celui donné. */
+    public function matchesRecoveryToken(string $token): bool
+    {
+        return $this->recoveryToken !== null && $token !== '' && hash_equals($this->recoveryToken, $token);
+    }
+
+    /** Crée un jeton de réinitialisation du mot de passe et le rend. */
+    public function newRecoveryToken(): string
+    {
+        $this->recoveryToken = bin2hex(random_bytes(32));
+        return $this->recoveryToken;
+    }
+
     /**
      * @return string
      */
-    public function getNewMail(): string
+    public function getNewMail(): ?string
     {
         return $this->newMail;
     }
@@ -408,7 +421,7 @@ class Regular
      */
     public function hasRole(string $roleName): bool
     {
-        return in_array($roleName, $this->getRoles());
+        return in_array($roleName, $this->getRoles(), true);
     }
 
     public function jsonSerialize(): mixed

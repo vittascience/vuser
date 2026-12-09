@@ -6,6 +6,9 @@ use Doctrine\ORM\Mapping as ORM;
 use User\Entity\User;
 
 #[ORM\Table(name: 'mobile_device_tokens')]
+#[ORM\UniqueConstraint(name: 'uniq_token', columns: ['token'])]
+#[ORM\UniqueConstraint(name: 'uniq_user_device', columns: ['user_ref', 'device_id'])]
+#[ORM\Index(name: 'idx_user_ref', columns: ['user_ref'])]
 #[ORM\Entity(repositoryClass: \User\Repository\MobileDeviceTokenRepository::class)]
 class MobileDeviceToken
 {
@@ -20,7 +23,7 @@ class MobileDeviceToken
     /**
      * @var User
      */
-    #[ORM\JoinColumn(name: 'user_ref', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'user_ref', nullable: false, referencedColumnName: 'id', onDelete: 'CASCADE')]
     #[ORM\ManyToOne(targetEntity: \User\Entity\User::class)]
     private $userRef;
 
@@ -51,7 +54,7 @@ class MobileDeviceToken
     /**
      * @var \DateTime
      */
-    #[ORM\Column(name: 'date_inserted', type: 'datetime', nullable: false)]
+    #[ORM\Column(name: 'date_inserted', type: 'datetime', nullable: false, options: ['default' => new \Doctrine\DBAL\Schema\DefaultExpression\CurrentTimestamp()])]
     private $dateInserted;
 
     /**

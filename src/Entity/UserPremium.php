@@ -9,7 +9,7 @@ use Utils\Exceptions\EntityOperatorException;
 use Utils\MetaDataMatcher;
 
 #[ORM\Table(name: 'user_premium')]
-#[ORM\Entity(repositoryClass: \User\Repository\UserRepository::class)]
+#[ORM\Entity(repositoryClass: \User\Repository\UserPremiumRepository::class)]
 class UserPremium
 {
     #[ORM\JoinColumn(name: 'id_user', referencedColumnName: 'id', onDelete: 'CASCADE')]

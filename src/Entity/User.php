@@ -8,12 +8,40 @@ use Utils\Exceptions\EntityDataIntegrityException;
 use Utils\ImageManager;
 
 #[ORM\Table(name: 'users')]
+#[ORM\Index(name: 'idx_users_insert_date', columns: ['insert_date'])]
 #[ORM\Entity(repositoryClass: \User\Repository\UserRepository::class)]
 class User
 {
     // REG_FIRSTNAME: Only letters and digits and length of string is between 1 and 100
     const REG_NAME = "/^[a-zA-ZáàâäãåçéèêëíìîïñóòôöõúùûüýÿæœÁÀÂÄÃÅÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝŸÆŒ]{1}[\w\sáàâäãåçéèêëíìîïñóòôöõúùûüýÿæœÁÀÂÄÃÅÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝŸÆŒ'&@\-_.()]{0,98}[\wáàâäãåçéèêëíìîïñóòôöõúùûüýÿæœÁÀÂÄÃÅÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝŸÆŒ)]{0,1}$/";
     const REG_UNIQID_13 = "/^[a-f0-9]{13}$/";
+    const SIGNUP_NAME_MIN_LENGTH = 1;
+    const SIGNUP_NAME_MAX_LENGTH = 50;
+    const PASSWORD_MIN_LENGTH = 8;
+    const PHONE_MIN_LENGTH = 10;
+    const PHONE_MAX_LENGTH = 30;
+
+    /** Nom ou prénom saisi dans les formulaires d'inscription et de profil. */
+    public static function isValidName($name): bool
+    {
+        return is_string($name) && preg_match("#^[a-zA-ZÀ-ÖØ-öø-ÿ\-\'\s]{" . self::SIGNUP_NAME_MIN_LENGTH . "," . self::SIGNUP_NAME_MAX_LENGTH . "}$#", $name) === 1;
+    }
+
+    /** Au moins 8 caractères, une minuscule, une majuscule et un chiffre. */
+    public static function isValidPassword($password): bool
+    {
+        return is_string($password)
+            && strlen($password) >= self::PASSWORD_MIN_LENGTH
+            && preg_match('#[a-z]#', $password) === 1
+            && preg_match('#[A-Z]#', $password) === 1
+            && preg_match('#[0-9]#', $password) === 1;
+    }
+
+    public static function isValidPhone($phone): bool
+    {
+        $length = strlen((string) $phone);
+        return $length >= self::PHONE_MIN_LENGTH && $length <= self::PHONE_MAX_LENGTH;
+    }
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -34,7 +62,7 @@ class User
     /**
      * @var string
      */
-    #[ORM\Column(name: 'pseudo', type: 'string', length: 100, nullable: true)]
+    #[ORM\Column(name: 'pseudo', type: 'string', length: 100)]
     private $pseudo;
 
 
@@ -55,14 +83,14 @@ class User
     /**
      * @var \DateTime
      */
-    #[ORM\Column(name: 'insert_date', type: 'datetime', columnDefinition: 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP')]
+    #[ORM\Column(name: 'insert_date', type: 'datetime', options: ['default' => new \Doctrine\DBAL\Schema\DefaultExpression\CurrentTimestamp()], columnDefinition: 'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP')]
     private $insertDate;
 
 
     /**
      * @var \DateTime
      */
-    #[ORM\Column(name: 'update_date', type: 'datetime', columnDefinition: 'TIMESTAMP DEFAULT CURRENT_TIMESTAMP')]
+    #[ORM\Column(name: 'update_date', type: 'datetime', nullable: true, options: ['default' => new \Doctrine\DBAL\Schema\DefaultExpression\CurrentTimestamp()], columnDefinition: 'TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP')]
     private $updateDate;
 
 
@@ -75,7 +103,7 @@ class User
      /**
      * @var string
      */
-    #[ORM\Column(name: 'totp_secret', type: 'string', length: 250, nullable: true)]
+    #[ORM\Column(name: 'totp_secret', type: 'string', length: 255, nullable: true)]
     private $totp_secret = NULL;
 
 

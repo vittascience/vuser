@@ -7,6 +7,7 @@ use Utils\Exceptions\EntityDataIntegrityException;
 use User\Entity\User;
 
 #[ORM\Table(name: 'user_classroom_user_connection_logs')]
+#[ORM\Index(name: 'idx_ucl_gar_id_date', columns: ['gar_id', 'connection_date'])]
 #[ORM\Entity(repositoryClass: \User\Repository\ClassroomUserConnectionLogRepository::class)]
 class ClassroomUserConnectionLog  {
 
@@ -22,7 +23,7 @@ class ClassroomUserConnectionLog  {
      * @var User
      */
     #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
-    #[ORM\OneToOne(targetEntity: \User\Entity\User::class)]
+    #[ORM\ManyToOne(targetEntity: \User\Entity\User::class)]
     private $user;
     
      /**

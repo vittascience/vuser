@@ -24,7 +24,7 @@ class UserConnectionHistory
     #[ORM\Column(type: 'string', length: 255, nullable: true)]
     private ?string $device = null;
 
-    #[ORM\Column(type: 'string', length: 2, nullable: true)]
+    #[ORM\Column(type: 'string', length: 2, nullable: true, options: ['fixed' => true])]
     private ?string $country = null;
 
     #[ORM\Column(type: 'string', length: 55, nullable: true)]

@@ -6,6 +6,7 @@ use Doctrine\ORM\Mapping as ORM;
 use User\Entity\User;
 
 #[ORM\Table(name: 'connection_tokens')]
+#[ORM\Index(name: 'IDX_99FD688EFF795F28', columns: ['user_ref'])]
 #[ORM\Entity(repositoryClass: \User\Repository\ConnectionTokenRepository::class)]
 class ConnectionToken 
 {
@@ -27,25 +28,25 @@ class ConnectionToken
     /**
      * @var string
      */
-    #[ORM\Column(name: 'token', type: 'string', length: 255, nullable: true)]
+    #[ORM\Column(name: 'token', type: 'string', length: 250)]
     private $token;
 
     /**
      * @var \DateTime
      */
-    #[ORM\Column(name: 'last_time_active', type: 'datetime', nullable: true)]
+    #[ORM\Column(name: 'last_time_active', type: 'datetime', nullable: true, options: ['default' => new \Doctrine\DBAL\Schema\DefaultExpression\CurrentTimestamp()], columnDefinition: 'TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP')]
     private $lastTimeActive;
 
     /**
      * @var \DateTime
      */
-    #[ORM\Column(name: 'date_inserted', type: 'datetime', nullable: true)]
+    #[ORM\Column(name: 'date_inserted', type: 'datetime', nullable: true, options: ['default' => new \Doctrine\DBAL\Schema\DefaultExpression\CurrentTimestamp()], columnDefinition: 'TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP')]
     private $dateInserted;
 
     /**
      * @var bool
      */
-    #[ORM\Column(name: 'is_expired', type: 'boolean', nullable: true)]
+    #[ORM\Column(name: 'is_expired', type: 'boolean', options: ['default' => false])]
     private $isExpired;
 
 

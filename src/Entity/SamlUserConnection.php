@@ -22,43 +22,43 @@ class SamlUserConnection
     /**
      * Année scolaire au format "YYYY-YYYY", ex: "2025-2026"
      */
-    #[ORM\Column(name: 'academic_year', type: 'string', length: 9)]
+    #[ORM\Column(name: 'academic_year', type: 'string', length: 9, options: ['comment' => 'Année scolaire au format "YYYY-YYYY"'])]
     private $academicYear;
 
     /**
      * Début de période (inclus) — utile pour les filtres
      */
-    #[ORM\Column(name: 'period_start', type: 'date')]
+    #[ORM\Column(name: 'period_start', type: 'date', options: ['comment' => 'Début de période (inclus)'])]
     private $periodStart;
 
     /**
      * Fin de période (inclus) — utile pour les filtres
      */
-    #[ORM\Column(name: 'period_end', type: 'date')]
+    #[ORM\Column(name: 'period_end', type: 'date', options: ['comment' => 'Fin de période (inclus)'])]
     private $periodEnd;
 
     /**
      * Nombre total de connexions dans la période
      */
-    #[ORM\Column(name: 'connections_count', type: 'integer', options: ['default' => 0])]
+    #[ORM\Column(name: 'connections_count', type: 'integer', options: ['default' => 0, 'comment' => 'Nombre total de connexions dans la période'])]
     private $connectionsCount = 0;
 
     /**
      * Première connexion de la période
      */
-    #[ORM\Column(name: 'first_connection_at', type: 'datetime', nullable: false)]
+    #[ORM\Column(name: 'first_connection_at', type: 'datetime', nullable: false, options: ['comment' => 'Première connexion de la période'])]
     private $firstConnectionAt;
 
     /**
      * Dernière connexion de la période
      */
-    #[ORM\Column(name: 'last_connection_at', type: 'datetime', nullable: false)]
+    #[ORM\Column(name: 'last_connection_at', type: 'datetime', nullable: false, options: ['comment' => 'Dernière connexion de la période'])]
     private $lastConnectionAt;
 
     /**
      * Date de la connexion courante (si tu veux garder un champ brut comme dans ta version)
      */
-    #[ORM\Column(name: 'connection_date', type: 'datetime', options: ['default' => new \Doctrine\DBAL\Schema\DefaultExpression\CurrentTimestamp()])]
+    #[ORM\Column(name: 'connection_date', type: 'datetime', options: ['default' => new \Doctrine\DBAL\Schema\DefaultExpression\CurrentTimestamp(), 'comment' => 'Date de la connexion courante'])]
     private $connectionDate;
 
     public function __construct(User $user, \DateTime $when = null)

@@ -7,6 +7,8 @@ use Utils\Exceptions\EntityDataIntegrityException;
 use User\Entity\User;
 
 #[ORM\Table(name: 'user_classroom_users')]
+#[ORM\Index(name: 'idx_uc_gar_id', columns: ['gar_id'])]
+#[ORM\Index(name: 'idx_uc_school_id', columns: ['school_id'])]
 #[ORM\Entity(repositoryClass: \User\Repository\ClassroomUserRepository::class)]
 class ClassroomUser implements \JsonSerializable, \Utils\JsonDeserializer
 {
@@ -82,7 +84,7 @@ class ClassroomUser implements \JsonSerializable, \Utils\JsonDeserializer
     public function setGarId($garId)
     {
         if (is_string($garId) || $garId == NULL) {
-            if ((strlen($garId) == 0 || strlen($garId) < 255)) {
+            if ($garId === null || strlen($garId) < 255) {
                 $this->garId = $garId;
             } else {
                 throw new EntityDataIntegrityException("garId needs to have a lenght null or less than 255 characters");
@@ -150,7 +152,7 @@ class ClassroomUser implements \JsonSerializable, \Utils\JsonDeserializer
     public function setSchoolId($schoolId)
     {
         if (is_string($schoolId) || $schoolId == NULL) {
-            if ((strlen($schoolId) == 0 || strlen($schoolId) == 8)) {
+            if ($schoolId === null || $schoolId === '' || strlen($schoolId) == 8) {
                 $this->schoolId = $schoolId;
             } else {
                 throw new EntityDataIntegrityException("schoolId needs to have a lenght null or equal to 8");

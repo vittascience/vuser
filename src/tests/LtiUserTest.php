@@ -30,7 +30,6 @@ class LtiUserTest extends TestCase{
         // use reflection class to set private property $id
         $LtiUserReflexionClass = new \ReflectionClass(LtiUser::class);
         $ltiUserReflectionProperty = $LtiUserReflexionClass->getProperty('id');
-        $ltiUserReflectionProperty->setAccessible(true);
         $ltiUserReflectionProperty->setValue($this->ltiUser,$id);
 
         $this->assertNotNull($this->ltiUser->getId());
@@ -47,7 +46,6 @@ class LtiUserTest extends TestCase{
         // use reflection class to access private property
         $ltiUserReflectionClass = new \ReflectionClass(LtiUser::class);
         $ltiUserReflectionProperty = $ltiUserReflectionClass->getProperty('user');
-        $ltiUserReflectionProperty->setAccessible(true);
         $ltiUserReflectionProperty->setValue($this->ltiUser, $user);
 
         $this->assertInstanceOf(User::class, $user);

@@ -8,7 +8,7 @@ use User\Entity\User;
 
 class SamlUserConnectionRepository extends EntityRepository
 {
-    public function trackLogin(User $user, \DateTime $when = null): void
+    public function trackLogin(User $user, ?\DateTime $when = null): void
     {
         $when = $when ?: new \DateTime('now');
         [$academicYear] = SamlUserConnection::computeAcademicYear($when);
